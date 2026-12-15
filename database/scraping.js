@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -13,20 +14,85 @@ const proiektuErroa = path.resolve(karpetaBidea, '..');
 const irteeraJsonBidea = path.join(karpetaBidea, 'data', 'items.json');
 const irudiakKarpeta = path.join(proiektuErroa, 'backend', 'public', 'images');
 
-// TMDB APIaren konfigurazioa
-const tmdbGakoa = process.env.TMDB_API_KEY || '60cd32703941e18f6b57177e188f993b';
+// TMDB APIaren eta katalogoaren konfigurazioa
+const tmdbGakoa = process.env.TMDB_API_KEY;
 const tmdbOinarriUrl = 'https://api.themoviedb.org/3';
 const tmdbIrudiUrl = 'https://image.tmdb.org/t/p/w500';
 
-// Azpimultzoaren eta eskaera-kontrolaren parametroak
 const helburuKopurua = 240;
-const eskaeraTarteaMs = 120; // Eskaeren arteko itxaronaldia (429 saihesteko)
+const eskaeraTarteaMs = 120; // Gutxieneko tartea eskaeren artean (429 saihesteko)
 const generoNagusienIdak = [28, 18, 35, 878, 16, 53, 27];
 
-const itxaron = (milisegundoak) =>
-  new Promise((ebatzi) => setTimeout(ebatzi, milisegundoak));
+if (!tmdbGakoa) {
+  throw new Error('Ez da TMDB_API_KEY ingurune-aldagaia aurkitu (.env fitxategian ezarri behar da).');
+}
 
-async function eskatuTmdbJsona(bidea, parametroak = {}, saiakera = 1) {
+/**
+ * Eskaera-kopurua mugatzeko eta 429 erroreak kudeatzeko klase independentea.
+ */
+class EskaeraIlara {
+  constructor(gutxienekoTarteaMs = 120, gehienezkoSaiakerak = 4) {
+    this.gutxienekoTarteaMs = gutxienekoTarteaMs;
+    this.gehienezkoSaiakerak = gehienezkoSaiakerak;
+    this.ilara = [];
+    this.exekutatzen = false;
+    this.azkenEskaeraUne = 0;
+  }
+
+  #itxaron(ms) {
+    return new Promise((ebatzi) => setTimeout(ebatzi, ms));
+  }
+
+  enkolatu(zeregina) {
+    return new Promise((ebatzi, baztertu) => {
+      this.ilara.push({ zeregina, ebatzi, baztertu });
+      this.#prozesatuHurrengoa();
+    });
+  }
+
+  async #prozesatuHurrengoa() {
+    if (this.exekutatzen) return;
+    this.exekutatzen = true;
+
+    while (this.ilara.length > 0) {
+      const { zeregina, ebatzi, baztertu } = this.ilara.shift();
+
+      try {
+        const emaitza = await this.#exekutatuSaiakerekin(zeregina);
+        ebatzi(emaitza);
+      } catch (errorea) {
+        baztertu(errorea);
+      }
+    }
+
+    this.exekutatzen = false;
+  }
+
+  async #exekutatuSaiakerekin(zeregina, saiakera = 1) {
+    const orain = Date.now();
+    const igarotakoa = orain - this.azkenEskaeraUne;
+    if (igarotakoa < this.gutxienekoTarteaMs) {
+      await this.#itxaron(this.gutxienekoTarteaMs - igarotakoa);
+    }
+
+    this.azkenEskaeraUne = Date.now();
+    const erantzuna = await zeregina();
+
+    if (erantzuna.status === 429 && saiakera <= this.gehienezkoSaiakerak) {
+      const retryAfterSeg = Number(erantzuna.headers.get('retry-after') || '2');
+      const itxaronMs = Math.max(retryAfterSeg * 1000, 1500) * saiakera;
+      console.warn(`429 eskaera gehiegi. ${itxaronMs} ms itxaroten (${saiakera}. saiakera)...`);
+      await this.#itxaron(itxaronMs);
+      return this.#exekutatuSaiakerekin(zeregina, saiakera + 1);
+    }
+
+    return erantzuna;
+  }
+}
+
+const eskaeraIlara = new EskaeraIlara(eskaeraTarteaMs);
+
+function eraikiTmdbUrl(bidea, parametroak = {}) {
   const helbidea = new URL(`${tmdbOinarriUrl}/${bidea.replace(/^\/+/, '')}`);
   helbidea.searchParams.set('api_key', tmdbGakoa);
   helbidea.searchParams.set('language', 'es-ES');
@@ -37,36 +103,63 @@ async function eskatuTmdbJsona(bidea, parametroak = {}, saiakera = 1) {
     }
   }
 
-  await itxaron(eskaeraTarteaMs);
-  const erantzuna = await fetch(helbidea.toString());
+  return helbidea.toString();
+}
 
-  if (erantzuna.status === 429) {
-    const itxaronSeg = Number(erantzuna.headers.get('retry-after') || '2');
-    const itxaronMs = Math.max(itxaronSeg * 1000, 1500) * saiakera;
-    console.warn(`429 eskaera gehiegi (${helbidea.pathname}). ${itxaronMs} ms itxaroten...`);
-    await itxaron(itxaronMs);
-    if (saiakera <= 4) {
-      return eskatuTmdbJsona(bidea, parametroak, saiakera + 1);
-    }
-  }
+function eraikiIrudiUrl(posterBidea) {
+  const kodetutakoBidea = posterBidea
+    .split('/')
+    .filter(Boolean)
+    .map((zatia) => encodeURIComponent(zatia))
+    .join('/');
 
-  if (erantzuna.status === 404) {
+  return `${tmdbIrudiUrl}/${kodetutakoBidea}`;
+}
+
+/**
+ * Deskarga-metodo bakar eta parametrizagarria (JSON zein stream bidezko fitxategietarako).
+ */
+async function deskargatuBaliabidea(url, { mota = 'json', helmugaFitxategia = null, onartu404 = false } = {}) {
+  const erantzuna = await eskaeraIlara.enkolatu(() => fetch(url));
+
+  if (onartu404 && erantzuna.status === 404) {
     return null;
   }
 
   if (!erantzuna.ok) {
-    throw new Error(`Errorea TMDB APIan (${erantzuna.status}) ${helbidea.pathname} bidean`);
+    throw new Error(`Errorea deskargan (${erantzuna.status}) ${url} helbidean`);
   }
 
-  return erantzuna.json();
+  if (mota === 'json') {
+    return erantzuna.json();
+  }
+
+  if (mota === 'stream') {
+    if (!helmugaFitxategia) {
+      throw new Error('helmugaFitxategia beharrezkoa da mota="stream" erabiltzean.');
+    }
+    if (!erantzuna.body) {
+      throw new Error(`Erantzunak ez du body stream-ik: ${url}`);
+    }
+
+    const sarreraKorrontea = Readable.fromWeb(erantzuna.body);
+    const irteeraKorrontea = fs.createWriteStream(helmugaFitxategia);
+    await pipeline(sarreraKorrontea, irteeraKorrontea);
+    return true;
+  }
+
+  throw new Error(`Deskarga-mota ezezaguna: ${mota}`);
 }
 
 async function lortuGeneroMapa() {
-  const datuak = await eskatuTmdbJsona('genre/movie/list');
+  const url = eraikiTmdbUrl('genre/movie/list');
+  const datuak = await deskargatuBaliabidea(url, { mota: 'json' });
   const generoMapa = new Map();
+
   for (const generoa of datuak?.genres ?? []) {
     generoMapa.set(Number(generoa.id), generoa.name);
   }
+
   return generoMapa;
 }
 
@@ -88,39 +181,6 @@ function normalizatuFilma(filma, generoMapa) {
   };
 }
 
-async function deskargatuIrudiaStreamBidez(posterBidea, tokikoFitxategiBidea) {
-  if (!posterBidea) return false;
-
-  try {
-    const egoera = await fsp.stat(tokikoFitxategiBidea);
-    if (egoera.size > 0) return true;
-  } catch {
-    // Irudia ez dago oraindik tokian gordeta
-  }
-
-  const kodetutakoBidea = posterBidea
-    .split('/')
-    .filter(Boolean)
-    .map((zatia) => encodeURIComponent(zatia))
-    .join('/');
-
-  const irudiUrl = `${tmdbIrudiUrl}/${kodetutakoBidea}`;
-
-  await itxaron(eskaeraTarteaMs);
-  const erantzuna = await fetch(irudiUrl);
-
-  if (!erantzuna.ok || !erantzuna.body) {
-    console.warn(`Ezin izan da irudia deskargatu (${erantzuna.status}): ${irudiUrl}`);
-    return false;
-  }
-
-  const sarreraKorrontea = Readable.fromWeb(erantzuna.body);
-  const irteeraKorrontea = fs.createWriteStream(tokikoFitxategiBidea);
-
-  await pipeline(sarreraKorrontea, irteeraKorrontea);
-  return true;
-}
-
 async function bilduAzpimultzoa(generoMapa) {
   const filmMapak = new Map();
 
@@ -128,7 +188,9 @@ async function bilduAzpimultzoa(generoMapa) {
   for (const zerrendaBidea of ['movie/popular', 'movie/top_rated']) {
     for (let orrialdea = 1; orrialdea <= 4; orrialdea++) {
       if (filmMapak.size >= helburuKopurua) break;
-      const datuak = await eskatuTmdbJsona(zerrendaBidea, { page: orrialdea });
+      const url = eraikiTmdbUrl(zerrendaBidea, { page: orrialdea });
+      const datuak = await deskargatuBaliabidea(url, { mota: 'json' });
+
       for (const filma of datuak?.results ?? []) {
         if (!filma?.id || !filma?.title) continue;
         if (!filmMapak.has(filma.id)) {
@@ -142,11 +204,12 @@ async function bilduAzpimultzoa(generoMapa) {
   // 2) Genero nagusiak orekatzeko film gehigarriak
   for (const generoId of generoNagusienIdak) {
     if (filmMapak.size >= helburuKopurua + 40) break;
-    const datuak = await eskatuTmdbJsona('discover/movie', {
+    const url = eraikiTmdbUrl('discover/movie', {
       with_genres: generoId,
       sort_by: 'popularity.desc',
       page: 1
     });
+    const datuak = await deskargatuBaliabidea(url, { mota: 'json' });
 
     let gehitutakoKopurua = 0;
     for (const filma of datuak?.results ?? []) {
@@ -164,6 +227,15 @@ async function bilduAzpimultzoa(generoMapa) {
     .map((filma) => normalizatuFilma(filma, generoMapa));
 }
 
+async function baduFitxategiBaliozkoa(fitxategiBidea) {
+  try {
+    const egoera = await fsp.stat(fitxategiBidea);
+    return egoera.size > 0;
+  } catch {
+    return false;
+  }
+}
+
 async function abiarazi() {
   console.log('1. urratsa martxan: TMDB datuak deskargatzen eta normalizatzen...');
   await fsp.mkdir(irudiakKarpeta, { recursive: true });
@@ -175,15 +247,31 @@ async function abiarazi() {
   let deskargatutakoIrudiak = 0;
   for (const elementua of elementuak) {
     if (!elementua.irudia) continue;
+
     const fitxategiIzena = path.basename(elementua.irudia);
     const tokikoBidea = path.join(irudiakKarpeta, fitxategiIzena);
 
-    const xehetasunak = await eskatuTmdbJsona(`movie/${encodeURIComponent(elementua.apiId)}`);
+    if (await baduFitxategiBaliozkoa(tokikoBidea)) {
+      deskargatutakoIrudiak++;
+      continue;
+    }
+
+    const xehetasunUrl = eraikiTmdbUrl(`movie/${encodeURIComponent(elementua.apiId)}`);
+    const xehetasunak = await deskargatuBaliabidea(xehetasunUrl, {
+      mota: 'json',
+      onartu404: true
+    });
+
     if (xehetasunak?.poster_path) {
-      const ondo = await deskargatuIrudiaStreamBidez(xehetasunak.poster_path, tokikoBidea);
-      if (ondo) {
+      const irudiUrl = eraikiIrudiUrl(xehetasunak.poster_path);
+      try {
+        await deskargatuBaliabidea(irudiUrl, {
+          mota: 'stream',
+          helmugaFitxategia: tokikoBidea
+        });
         deskargatutakoIrudiak++;
-      } else {
+      } catch (errorea) {
+        console.warn(`Ezin izan da irudia deskargatu (${irudiUrl}):`, errorea.message);
         elementua.irudia = null;
       }
     } else {
