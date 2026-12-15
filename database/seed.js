@@ -9,6 +9,18 @@ const fitxategiBidea = fileURLToPath(import.meta.url);
 const karpetaBidea = path.dirname(fitxategiBidea);
 const datuFitxategia = path.join(karpetaBidea, 'data', 'items.json');
 
+function eraikiDokumentuDatuak(elementua) {
+  return {
+    apiId: elementua?.apiId !== undefined && elementua?.apiId !== null ? String(elementua.apiId) : '',
+    izena: typeof elementua?.izena === 'string' ? elementua.izena.trim() : '',
+    irudia: elementua?.irudia ?? null,
+    generoak: Array.isArray(elementua?.generoak) ? elementua.generoak : [],
+    data: elementua?.data ?? '-',
+    puntuazioa: typeof elementua?.puntuazioa === 'number' ? elementua.puntuazioa : null,
+    sinopsia: typeof elementua?.sinopsia === 'string' ? elementua.sinopsia.trim() : ''
+  };
+}
+
 async function abiaraziSeed() {
   const mongoUri = process.env.MONGODB_URI;
 
@@ -27,31 +39,51 @@ async function abiaraziSeed() {
       throw new Error('items.json fitxategia hutsik dago edo ez da array baliozko bat.');
     }
 
-    const eragiketak = elementuak
-      .filter((elementua) => elementua && elementua.apiId && elementua.izena)
-      .map((elementua) => ({
+    const eragiketak = [];
+    let balidatuGabeBaztertuak = 0;
+
+    for (const elementua of elementuak) {
+      const dokumentuDatuak = eraikiDokumentuDatuak(elementua);
+      const instantzia = new Item(dokumentuDatuak);
+
+      // Item.js-ko eskema eta balidazioak (required, minlength, maxlength, min, max, motak) egiaztatzen ditu
+      await instantzia.validate();
+
+      if (!instantzia.apiId || !instantzia.izena) {
+        balidatuGabeBaztertuak++;
+        continue;
+      }
+
+      eragiketak.push({
         updateOne: {
-          filter: { apiId: String(elementua.apiId) },
+          filter: { apiId: instantzia.apiId },
           update: {
             $set: {
-              apiId: String(elementua.apiId),
-              izena: String(elementua.izena).trim(),
-              irudia: elementua.irudia ?? null,
-              generoak: Array.isArray(elementua.generoak) ? elementua.generoak : [],
-              data: elementua.data ?? '-',
-              puntuazioa: typeof elementua.puntuazioa === 'number' ? elementua.puntuazioa : null,
-              sinopsia: elementua.sinopsia ?? ''
+              apiId: instantzia.apiId,
+              izena: instantzia.izena,
+              irudia: instantzia.irudia,
+              generoak: instantzia.generoak,
+              data: instantzia.data,
+              puntuazioa: instantzia.puntuazioa,
+              sinopsia: instantzia.sinopsia
             }
           },
           upsert: true
         }
-      }));
+      });
+    }
+
+    if (eragiketak.length === 0) {
+      throw new Error('Ez dago balidazioa gainditu duen elementurik kargatzeko.');
+    }
 
     await Item.syncIndexes();
     const emaitza = await Item.bulkWrite(eragiketak, { ordered: false });
     const guztiraDatubasean = await Item.countDocuments();
 
     console.log('Seed prozesua ondo amaitu da!');
+    console.log(`- Balidatutako elementuak: ${eragiketak.length}`);
+    console.log(`- Baztertutako elementuak: ${balidatuGabeBaztertuak}`);
     console.log(`- Dokumentu berriak (upserted): ${emaitza.upsertedCount}`);
     console.log(`- Eguneratutako dokumentuak (modified): ${emaitza.modifiedCount}`);
     console.log(`- Guztira "items" bilduman: ${guztiraDatubasean}`);
