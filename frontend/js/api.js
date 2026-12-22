@@ -1,42 +1,50 @@
-// TMDB (The Movie Database) API
-const API_KEY = '60cd32703941e18f6b57177e188f993b';
-const API_BASE_URL = 'https://api.themoviedb.org/3';
-const IMG_BASE_URL = 'https://image.tmdb.org/t/p/w500';
+// Gure back-endeko APIa (A aukera: jatorri berean, beraz URL erlatiboa eta CORSik gabe).
+// Ez dago TMDB-ren gakorik nabigatzailean: katalogoa MongoDBn dago.
+const API_URL = '/api';
 
-// GET eskaera TMDB APIra
-async function eskatuApi(bidea) {
-  const banatzailea = bidea.includes('?') ? '&' : '?';
-  const url = `${API_BASE_URL}/${bidea}${banatzailea}api_key=${API_KEY}&language=es-ES`;
-
+// GET eskaera gure APIra. 404 bada null itzultzen du; beste errore batean salbuespena.
+async function eskatuApi(bidea, parametroak) {
+  const url = parametroak ? `${API_URL}/${bidea}?${parametroak}` : `${API_URL}/${bidea}`;
   const erantzuna = await fetch(url);
 
   if (erantzuna.status === 404) {
     return null;
   }
-  if (!erantzuna.ok) {
-    throw new Error(`Errorea TMDB APIan: ${erantzuna.status}`);
+
+  const gorputza = await erantzuna.json().catch(() => null);
+  if (!erantzuna.ok || !gorputza?.success) {
+    const mezua = gorputza?.error?.message ?? `HTTP errorea! egoera: ${erantzuna.status}`;
+    throw new Error(mezua);
   }
-  return erantzuna.json();
+  return gorputza.data;
 }
 
-// Bilaketa egiteko funtzioa (filmen izenaren edo IDaren arabera)
+// Bilaketa gure katalogoan: izenaren, IDaren edo generoaren (motaren) arabera
 async function bilatuApi(terminoa, mota = 'izena') {
   const bilaketa = terminoa.trim();
   if (bilaketa === '') return [];
 
   if (mota === 'id') {
-    const filma = await eskatuApi(`movie/${encodeURIComponent(bilaketa)}`);
+    const filma = await eskatuApi(`items/${encodeURIComponent(bilaketa)}`);
     return filma ? [filma] : [];
   }
 
-  // TMDB-n izenez bilatzeko endpoint-a: /search/movie
-  const datuak = await eskatuApi(`search/movie?query=${encodeURIComponent(bilaketa)}`);
-  return datuak && datuak.results ? datuak.results : [];
+  const parametroak = new URLSearchParams({ ordena: 'puntuazioa', dir: 'desc' });
+  if (mota === 'mota') {
+    // Katalogoko generoak gazteleraz daude (TMDB es-ES); euskaraz idatzitakoa itzuli
+    parametroak.set('q', Item.generoaKatalogora(bilaketa));
+    parametroak.set('eremua', 'generoa');
+  } else {
+    parametroak.set('q', bilaketa);
+    parametroak.set('eremua', 'izena');
+  }
+
+  return (await eskatuApi('items', parametroak)) ?? [];
 }
 
 // Film baten xehetasun osoak lortzeko ID bidez
 async function lortuXehetasunakApi(id) {
-  const filma = await eskatuApi(`movie/${id}`);
+  const filma = await eskatuApi(`items/${encodeURIComponent(id)}`);
   if (!filma) {
     throw new Error(`Ez da ${id} ID-a duen filma aurkitu`);
   }

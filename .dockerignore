@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.env
+.env.*
+.git
+.gitignore
+.dockerignore
+docker-compose.yml
+database
+*.md
+*.zip
+backend/Dockerfile

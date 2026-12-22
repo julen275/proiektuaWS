@@ -1,0 +1,62 @@
+# 2. milestonea: aplikazioa Dockerrekin (A aukera → bi edukiontzi: backend eta database).
+# Abiarazteko: docker compose up --build
+services:
+  database:
+    image: mongo:8
+    restart: unless-stopped
+    # MongoDB-ren log-ak oso luzeak dira: --quiet-ek murrizten ditu, eta attach: false-k
+    # `docker compose up`-en terminaletik kentzen ditu (ikusteko: docker compose logs database)
+    command: ["mongod", "--quiet"]
+    attach: false
+    environment:
+      MONGO_INITDB_DATABASE: katalogoa
+    ports:
+      - "27017:27017"
+    volumes:
+      # Datuak bolumen batean: edukiontzia ezabatuta ere ez dira galtzen
+      - mongo-data:/data/db
+      # Hasieratze-scriptak: bolumena lehen aldiz sortzen denean bakarrik exekutatzen dira
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+      # Katalogoaren JSONa (1. urratsean sortua), init-scriptak kargatzeko
+      - ./database/data:/seed-data:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - bilduma-sarea
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Sare barruan zerbitzuaren izenarekin konektatzen da, ez localhost-ekin.
+      # Hemen zehaztutakoak .env fitxategiko balioa gainidazten du (Atlas → Docker).
+      MONGODB_URI: mongodb://database:27017/katalogoa
+      PORT: 3000
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    volumes:
+      # Katalogoaren irudiak: bolumena lehen aldian irudiko edukiarekin betetzen da,
+      # eta administratzaileak igotakoak (5. milestonea) berrabiaraztean gordetzen dira.
+      - images:/app/backend/public/images
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - bilduma-sarea
+
+volumes:
+  mongo-data:
+  images:
+
+networks:
+  bilduma-sarea:
