@@ -1,0 +1,5 @@
+# Edukiontzien barruan exekutatzen diren scriptak beti LF amaierekin (Windows-en ere)
+*.sh text eol=lf
+database/init/* text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
