@@ -2,7 +2,8 @@ const MAX_EMAITZAK = 30;
 
 const BILAKETA_MOTAK = {
   izena: { placeholder: 'Filma/Telesailaren izena (adib. Matrix)', inputmode: 'text' },
-  id: { placeholder: 'Filmaren ID zenbakia', inputmode: 'numeric' }
+  id: { placeholder: 'Filmaren ID zenbakia', inputmode: 'numeric' },
+  mota: { placeholder: 'Generoa (adib. Komedia, Drama)', inputmode: 'text', zerrenda: 'motak-zerrenda' }
 };
 
 let bilaketaZenbakia = 0;   // bilaketa zaharren erantzunak baztertzeko
@@ -33,7 +34,22 @@ function egokituBilaketaInputa() {
 
   input.placeholder = BILAKETA_MOTAK[mota].placeholder;
   input.inputMode = BILAKETA_MOTAK[mota].inputmode;
-  input.removeAttribute('list');
+
+  if (BILAKETA_MOTAK[mota].zerrenda) {
+    beteMotenZerrenda();
+    input.setAttribute('list', BILAKETA_MOTAK[mota].zerrenda);
+  } else {
+    input.removeAttribute('list');
+  }
+}
+
+// Generoen iradokizunak (euskaraz) datalist-ean
+function beteMotenZerrenda() {
+  const zerrenda = document.getElementById('motak-zerrenda');
+  if (!zerrenda || zerrenda.children.length > 0) return;
+  zerrenda.innerHTML = Object.values(Item.GENERO_ITZULPENAK)
+    .map(g => `<option value="${Item.ihes(g)}"></option>`)
+    .join('');
 }
 
 async function bilatuEtaErakutsi() {

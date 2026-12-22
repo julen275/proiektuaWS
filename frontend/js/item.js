@@ -1,9 +1,8 @@
 class Item {
-  static IMG_BASE_URL = 'https://image.tmdb.org/t/p/w500';
+  static IRUDI_LEHENETSIA = 'img/placeholder.png';
 
-  // ApiDatuak: TMDB-k itzulitako JSONa. Bi forma izan ditzake:
-  //  - zerrendako sarrera laburra / bilaketa: { id, title, poster_path, release_date, vote_average, ... }
-  //  - elementu osoa (/movie/{id}): { id, title, poster_path, release_date, vote_average, runtime, genres, ... }
+  // Datuak: gure APIak itzultzen duen elementu normalizatua (MongoDBko Item eredua):
+  //  { _id, apiId, izena, irudia: '/images/tmdb-603.jpg', generoak: [...], data, puntuazioa, sinopsia }
   static GENERO_ITZULPENAK = {
     'Acción': 'Akzioa',
     'Aventura': 'Abentura',
@@ -21,24 +20,29 @@ class Item {
   static itzuliGeneroa(generoa) {
     return Item.GENERO_ITZULPENAK[generoa] || generoa;
   }
-  
-  constructor(ApiDatuak) {
-    this.id = ApiDatuak.id;
-    this.izena = ApiDatuak.title || ApiDatuak.name; // Filmen izenburua
-    
-    // Irudiaren kudeaketa TMDB-rekin
-    if (ApiDatuak.poster_path) {
-      this.irudia = `${Item.IMG_BASE_URL}${ApiDatuak.poster_path}`;
-    } else {
-      this.irudia = 'img/placeholder.png'; // Irudirik ez badago
-    }
 
-    // Generoak (TMDB-n array objektuak dira: [{id, name}, ...])
-    this.generoak = (ApiDatuak.genres ?? []).map(g => g.name);
-    
-    // Filmen datu erabilgarriak altuera/pisuaren ordez
-    this.data = ApiDatuak.release_date ?? '-';
-    this.puntuazioa = ApiDatuak.vote_average != null ? ApiDatuak.vote_average : null;
+  // Alderantzizko itzulpena bilaketarako: 'Komedia' → 'Comedia' (ezezaguna bada, bere horretan)
+  static generoaKatalogora(generoa) {
+    const bilatua = generoa.trim().toLowerCase();
+    const aurkitua = Object.entries(Item.GENERO_ITZULPENAK)
+      .find(([, euskaraz]) => euskaraz.toLowerCase() === bilatua);
+    return aurkitua ? aurkitua[0] : generoa.trim();
+  }
+
+  constructor(datuak) {
+    // apiId testua da APIan ("603"); front-endak zenbaki gisa erabiltzen du TMDBko IDa
+    const id = datuak.apiId ?? datuak.id;
+    this.id = /^\d+$/.test(String(id)) ? Number(id) : id;
+    this._id = datuak._id ?? null; // MongoDBko identifikatzailea (3. milestonean bildumarako)
+    this.izena = datuak.izena ?? '';
+
+    // Irudiak gure zerbitzaritik datoz (/images/...)
+    this.irudia = datuak.irudia || Item.IRUDI_LEHENETSIA;
+
+    this.generoak = Array.isArray(datuak.generoak) ? datuak.generoak : [];
+    this.data = datuak.data ?? '-';
+    this.puntuazioa = datuak.puntuazioa ?? null;
+    this.sinopsia = datuak.sinopsia ?? '';
 
     this.balorazioa = null;
     this.iruzkina = '';
@@ -141,11 +145,14 @@ class Item {
   }
 
   static fromStorageObject(obj) {
-    const item = new Item({ id: obj.id, title: obj.izena });
-    item.irudia = obj.irudia ?? item.irudia;
-    item.generoak = obj.generoak ?? [];
-    item.data = obj.data ?? '-';
-    item.puntuazioa = obj.puntuazioa ?? null;
+    const item = new Item({
+      id: obj.id,
+      izena: obj.izena,
+      irudia: obj.irudia,
+      generoak: obj.generoak,
+      data: obj.data,
+      puntuazioa: obj.puntuazioa
+    });
     item.balorazioa = obj.balorazioa ?? null;
     item.iruzkina = obj.iruzkina ?? '';
     item.gordetakoData = obj.gordetakoData ?? null;
