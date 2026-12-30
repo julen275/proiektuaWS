@@ -1,0 +1,22 @@
+<%- include('goia', { izenburua: 'Erabiltzaileen kudeaketa' }) %>
+<p><a href="/">Aplikaziora itzuli</a></p>
+<p id="mezua" role="status"></p>
+<form id="bilaketa" class="panel">
+  <input name="q" placeholder="Izena, abizena edo posta">
+  <select name="role"><option value="">Rol guztiak</option><option>user</option><option>admin</option></select>
+  <button>Bilatu</button>
+</form>
+<ul id="zerrenda"></ul>
+<form id="editorea" class="panel">
+  <h3 id="editore-izenburua">Erabiltzaile berria</h3>
+  <input type="hidden" name="id">
+  <p><label>Izena <input name="name" maxlength="60" required></label></p>
+  <p><label>Abizena <input name="lastName" maxlength="60" required></label></p>
+  <p><label>Posta <input type="email" name="email" required></label></p>
+  <p><label>Pasahitza <input type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required></label></p>
+  <p><label>Rola <select name="role"><option>user</option><option>admin</option></select></label></p>
+  <button>Gorde</button> <button type="reset">Garbitu</button>
+</form>
+<section id="bilduma" class="panel" hidden></section>
+<script src="/js/admin.js"></script>
+<%- include('behea') %>

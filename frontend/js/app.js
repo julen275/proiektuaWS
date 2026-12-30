@@ -213,3 +213,7 @@ temaAplikatu(temaIlunaDa());
 
 
 jaurtiApp();
+
+apiDeia('ni').then(ni => {
+  if (ni.role === 'admin') document.getElementById('admin-esteka').hidden = false;
+});

@@ -1,9 +1,11 @@
 import config from './config/index.js';
 import { konektatuDatuBasera, deskonektatuDatuBasetik } from './config/db.js';
+import sortuHasierakoAdmina from './users/adminHasierakoa.js';
 import app from './app.js';
 
 async function abiarazi() {
   await konektatuDatuBasera(config.mongoUri);
+  await sortuHasierakoAdmina();
 
   const zerbitzaria = app.listen(config.portua, () => {
     console.log(`Zerbitzaria martxan: http://localhost:${config.portua} (${config.ingurunea})`);
