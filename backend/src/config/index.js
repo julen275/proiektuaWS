@@ -37,6 +37,10 @@ const config = Object.freeze({
   mongoUri: derrigorrezkoa('MONGODB_URI'),
   saioSekretua: derrigorrezkoa('SESSION_SECRET'),
   admin: Object.freeze({ email: process.env.ADMIN_EMAIL, pasahitza: process.env.ADMIN_PASSWORD }),
+  segurtasuna: Object.freeze({
+    loginMaxSaiakerak: zenbakiOsoa('LOGIN_RATE_LIMIT', 10),
+    apiMaxMinutuko: zenbakiOsoa('API_RATE_LIMIT', 300)
+  }),
   bideak: Object.freeze({
     frontend: path.join(proiektuErroa, 'frontend'),
     irudiak: path.join(proiektuErroa, 'backend', 'public', 'images')

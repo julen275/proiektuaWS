@@ -138,6 +138,7 @@ async function hautatuEmaitza(event) {
 
     hautatutakoItem = item;
     panela.innerHTML = item.toXehetasunHTML(true);
+    kargatuKomunitateIruzkinak(panela, item.id);
   } catch (error) {
     if (zenbakia !== xehetasunZenbakia) return;
     console.error(error);
@@ -157,8 +158,21 @@ async function gehituBildumara(event) {
   try {
     await bildumaStorage.gorde(hautatutakoItem);
     event.target.querySelector('.mezua').textContent = 'Bildumara gehitu da!';
+    kargatuKomunitateIruzkinak(document.getElementById('xehetasunak-item'), hautatutakoItem.id);
   } catch (error) {
     console.error(error);
     event.target.querySelector('.mezua').textContent = error.egoera === 409 ? 'Bilduman dago jada.' : 'Ezin izan da bildumara gorde.';
+  }
+}
+
+async function kargatuKomunitateIruzkinak(edukiontzia, itemId) {
+  if (!edukiontzia) return;
+  try {
+    const datuak = await lortuKomunitateIruzkinakApi(itemId);
+    const atala = edukiontzia.querySelector(`.komunitate-iruzkinak[data-komunitatea="${CSS.escape(String(itemId))}"]`);
+    if (atala) atala.innerHTML = Item.komunitateaHTML(datuak);
+  } catch {
+    const atala = edukiontzia.querySelector('.komunitate-iruzkinak');
+    if (atala) atala.innerHTML = '';
   }
 }

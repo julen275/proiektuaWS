@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { body, param, query, matchedData } from 'express-validator';
 import balidatu from '../middleware/balidatu.js';
 import UserItem from './UserItem.js';
 import Item from '../items/Item.js';
+import User from '../users/User.js';
 import ApiErrorea from '../utils/ApiErrorea.js';
 import { arrakasta } from '../utils/erantzuna.js';
 
@@ -37,6 +39,19 @@ router.post('/', [body('itemId').isMongoId().withMessage('itemId baliogabea'), .
   // Errepikatuta badago, indize bakarrak 11000 errorea ematen du -> 409
   const sortua = await UserItem.create({ ...datuak, user: req.user._id, item: itemId });
   arrakasta(res, await sortua.populate('item'), 'Bilduman gordeta', 201);
+});
+
+// 6. milestonea: bilduma partekatzeko esteka publikoa sortu/berritu eta desaktibatu
+// (/:id bide parametrikoen AURRETIK, "partekatu" id gisa har ez dadin)
+router.post('/partekatu', async (req, res) => {
+  const shareToken = crypto.randomBytes(16).toString('hex');
+  await User.findByIdAndUpdate(req.user._id, { shareToken });
+  arrakasta(res, { shareToken, url: `/bilduma/${shareToken}` }, 'Partekatzeko esteka sortuta');
+});
+
+router.delete('/partekatu', async (req, res) => {
+  await User.findByIdAndUpdate(req.user._id, { shareToken: null });
+  arrakasta(res, { shareToken: null }, 'Partekatzeko esteka desaktibatuta');
 });
 
 router.patch('/:id', id, balorazioa, balidatu, async (req, res) => {

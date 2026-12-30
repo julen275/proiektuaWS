@@ -7,7 +7,8 @@
     "start": "node backend/src/server.js",
     "dev": "node --watch backend/src/server.js",
     "scraping": "node database/scraping.js",
-    "seed": "node database/seed.js"
+    "seed": "node database/seed.js",
+    "test": "node --test backend/test/api.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -15,9 +16,12 @@
     "dotenv": "^18.0.10",
     "ejs": "^7.0.2",
     "express": "^5.3.0",
+    "express-rate-limit": "^7.5.1",
     "express-session": "^1.19.0",
     "express-validator": "^7.3.2",
+    "helmet": "^8.3.1",
     "mongoose": "^9.13.5",
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "swagger-ui-express": "^5.0.1"
   }
 }

@@ -1,0 +1,33 @@
+<%- include('goia', { izenburua: jabea ? `${jabea.name}-(r)en bilduma` : 'Bilduma ez da aurkitu' }) %>
+<% if (!jabea) { %>
+  <div class="panel">
+    <p>Esteka hau ez da existitzen edo erabiltzaileak desaktibatu egin du.</p>
+    <p><a href="/login">Saioa hasi</a></p>
+  </div>
+<% } else { %>
+  <div class="panel">
+    <p><strong>Irakurtzeko soilik</strong> partekatutako bilduma · <strong><%= bilduma.length %></strong> film
+      <% if (batezbestekoa !== null) { %> · Batez bestekoa: <strong><%= batezbestekoa %> / 5 ★</strong><% } %></p>
+  </div>
+  <% if (bilduma.length === 0) { %>
+    <p>Erabiltzaile honek ez du filmik gorde oraindik.</p>
+  <% } else { %>
+    <div class="estatistika-txartelak">
+      <% bilduma.forEach((b) => { %>
+        <article class="item-card">
+          <img src="<%= b.item.irudia || '/img/placeholder.svg' %>" alt="<%= b.item.izena %>" loading="lazy">
+          <h3><%= b.item.izena %></h3>
+          <p><%= b.item.data %></p>
+          <% if (b.rating) { %>
+            <p><%= '★'.repeat(b.rating) %><%= '☆'.repeat(5 - b.rating) %> (<%= b.rating %>/5)</p>
+          <% } %>
+          <% if (b.comment) { %>
+            <p class="iruzkin-testua"><%= b.comment %></p>
+          <% } %>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
+  <p><a href="/">Aplikaziora joan</a></p>
+<% } %>
+<%- include('behea') %>

@@ -62,3 +62,13 @@ async function lortuXehetasunakApi(id) {
   }
   return filma;
 }
+
+// 6. milestonea: film baten komunitateko balorazioak eta iruzkinak
+async function lortuKomunitateIruzkinakApi(id) {
+  return eskatuApi(`items/${encodeURIComponent(id)}/iruzkinak`);
+}
+
+// 6. milestonea: plataformaren estatistika orokorrak eta rankingak
+async function lortuEstatistikakOrokorrakApi() {
+  return apiDeia('estatistikak');
+}

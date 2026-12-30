@@ -10,5 +10,26 @@
   <p><label>Pasahitz berria <input type="password" name="berria" minlength="8" maxlength="72" required></label></p>
   <button>Pasahitza aldatu</button>
 </form>
+<section class="panel" style="margin-top: 16px;">
+  <h3>Bilduma partekatu (esteka publikoa)</h3>
+  <% if (typeof shareUrl !== 'undefined' && shareUrl) { %>
+    <p>Saiorik gabe irakurtzeko soilik den esteka aktibatuta dago:</p>
+    <p><a href="/bilduma/<%= balioak.shareToken %>" target="_blank" rel="noopener"><%= shareUrl %></a></p>
+    <form method="post" action="/profila" style="display:inline">
+      <input type="hidden" name="ekintza" value="partekatu">
+      <button>Esteka berritu</button>
+    </form>
+    <form method="post" action="/profila" style="display:inline">
+      <input type="hidden" name="ekintza" value="desaktibatu">
+      <button>Desaktibatu</button>
+    </form>
+  <% } else { %>
+    <p>Ausazko esteka bat sor dezakezu, edonork zure bilduma saiorik hasi gabe (irakurtzeko soilik) ikus dezan.</p>
+    <form method="post" action="/profila">
+      <input type="hidden" name="ekintza" value="partekatu">
+      <button>Partekatzeko esteka sortu</button>
+    </form>
+  <% } %>
+</section>
 <p><a href="/">Aplikaziora itzuli</a></p>
 <%- include('behea') %>

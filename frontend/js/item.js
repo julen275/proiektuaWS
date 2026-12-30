@@ -127,7 +127,36 @@ class Item {
         ${this.sinopsia ? `<p><strong>Sinopsia:</strong> ${Item.ihes(this.sinopsia)}</p>` : ''}
         ${erabiltzailearenDatuak}
         ${form}
+        <div class="komunitate-iruzkinak" data-komunitatea="${Item.ihes(this.id)}">
+          <p class="komunitate-kargatzen">Komunitatearen balorazioak kargatzen...</p>
+        </div>
       </div>
+    `;
+  }
+
+  // 6. milestonea: beste erabiltzaileen balorazioak eta iruzkinak (XSS ihesekin)
+  static komunitateaHTML(datuak) {
+    if (!datuak || datuak.gordetzeak === 0) {
+      return '<h5>Komunitatearen iritziak</h5><p>Oraindik inork ez du film hau bere bilduman gorde.</p>';
+    }
+    const bb = datuak.batezbestekoa !== null ? `${datuak.batezbestekoa} / 5 ★` : 'Baloraziorik gabe';
+    const iruzkinZerrenda = (datuak.iruzkinak || [])
+      .filter(i => i.rating !== null || i.comment)
+      .map(i => {
+        const izarrak = i.rating ? `${'★'.repeat(i.rating)}${'☆'.repeat(5 - i.rating)}` : '';
+        const data = i.dateSaved ? new Date(i.dateSaved).toLocaleDateString('eu') : '';
+        const iruzkina = i.comment ? `<p class="iruzkin-testua">${Item.ihes(i.comment)}</p>` : '';
+        return `<li class="iruzkin-txartela">
+          <div class="iruzkin-goiburua"><strong>${Item.ihes(i.erabiltzailea)}</strong> <span>${izarrak}</span> <small>${Item.ihes(data)}</small></div>
+          ${iruzkina}
+        </li>`;
+      })
+      .join('');
+
+    return `
+      <h5>Komunitatearen iritziak</h5>
+      <p><strong>Batez bestekoa:</strong> ${Item.ihes(bb)} (${datuak.gordetzeak} bildumatan)</p>
+      ${iruzkinZerrenda ? `<ul class="iruzkin-zerrenda">${iruzkinZerrenda}</ul>` : '<p>Ez dago iruzkin idatzirik.</p>'}
     `;
   }
 

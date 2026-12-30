@@ -17,6 +17,7 @@ const HASIERATZAILEAK = {
 
 // Atala erakusten den bakoitzean exekutatzen dira
 const ERAKUSTEAN = {
+  hasiera: erakutsiHasieraEstatistikak,
   bilduma: erakutsiBilduma,
   kudeatuBilduma: erakutsiKudeatuBilduma,
   estatistikak: erakutsiEstatistikak

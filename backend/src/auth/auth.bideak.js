@@ -1,8 +1,11 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import User from '../users/User.js';
+import UserItem from '../bilduma/UserItem.js';
 import { datuArauak, pasahitzAraua } from '../users/users.arauak.js';
 import { orriSaioa } from '../middleware/autentifikazioa.js';
+import { saioMuga } from '../middleware/segurtasuna.js';
 
 const router = Router();
 const erroreak = (req) => validationResult(req).array().map((e) => e.msg);
@@ -18,7 +21,7 @@ function saioaHasi(req, res, next, user) {
 }
 
 router.get('/register', (req, res) => orria(res, 'register'));
-router.post('/register', datuArauak(), pasahitzAraua(), async (req, res, next) => {
+router.post('/register', saioMuga, datuArauak(), pasahitzAraua(), async (req, res, next) => {
   const { name, lastName, email, password } = req.body;
   const zerrenda = erroreak(req);
   if (!zerrenda.length && await User.exists({ email })) zerrenda.push('Posta hori erregistratuta dago');
@@ -28,7 +31,7 @@ router.post('/register', datuArauak(), pasahitzAraua(), async (req, res, next) =
 });
 
 router.get('/login', (req, res) => orria(res, 'login'));
-router.post('/login',
+router.post('/login', saioMuga,
   body('email').isString().trim().toLowerCase().notEmpty(), body('password').isString().notEmpty(),
   async (req, res, next) => {
     const user = validationResult(req).isEmpty()
@@ -44,11 +47,36 @@ router.post('/logout', (req, res, next) => req.session.destroy((err) => {
   res.clearCookie('connect.sid').redirect('/login');
 }));
 
-router.get('/profila', orriSaioa, (req, res) =>
-  orria(res, 'profila', { balioak: req.user, mezua: req.query.ondo ? 'Aldaketak gordeta' : '' }));
+router.get('/profila', orriSaioa, (req, res) => {
+  const shareUrl = req.user.shareToken
+    ? `${req.protocol}://${req.get('host')}/bilduma/${req.user.shareToken}`
+    : null;
+  orria(res, 'profila', { balioak: req.user, shareUrl, mezua: req.query.ondo ? 'Aldaketak gordeta' : '' });
+});
 
+// 6. milestonea: saiorik gabe irakurtzeko soilik den bilduma partekatua (EJS)
+router.get('/bilduma/:token', async (req, res) => {
+  const { token } = req.params;
+  const jabea = /^[a-f0-9]{32}$/i.test(token)
+    ? await User.findOne({ shareToken: token }).select('name').lean()
+    : null;
+  if (!jabea) {
+    return res.status(404).render('bildumaPublikoa', { jabea: null, bilduma: [], batezbestekoa: null });
+  }
+  const bilduma = (await UserItem.find({ user: jabea._id }).populate('item').sort({ dateSaved: -1 }).lean())
+    .filter((b) => b.item);
+  const baloratuak = bilduma.filter((b) => typeof b.rating === 'number');
+  const batezbestekoa = baloratuak.length
+    ? Math.round((baloratuak.reduce((s, b) => s + b.rating, 0) / baloratuak.length) * 10) / 10
+    : null;
+  return res.render('bildumaPublikoa', { jabea, bilduma, batezbestekoa });
+});
+
+// Bidalitako formularioari dagozkion arauak bakarrik exekutatzen dira
 async function profilArauak(req, res, next) {
-  const arauak = req.body?.ekintza === 'pasahitza' ? [pasahitzAraua('berria')] : datuArauak();
+  const ekintza = req.body?.ekintza;
+  if (ekintza === 'partekatu' || ekintza === 'desaktibatu') return next();
+  const arauak = ekintza === 'pasahitza' ? [pasahitzAraua('berria')] : datuArauak();
   await Promise.all(arauak.map((araua) => araua.run(req)));
   next();
 }
@@ -58,14 +86,21 @@ router.post('/profila', orriSaioa, profilArauak,
     const zerrenda = erroreak(req);
     const user = await User.findById(req.user._id).select('+password');
     const { ekintza, name, lastName, email, oraingoa, berria } = req.body;
-    if (!zerrenda.length && ekintza === 'pasahitza') {
+    if (ekintza === 'partekatu') {
+      user.shareToken = crypto.randomBytes(16).toString('hex');
+    } else if (ekintza === 'desaktibatu') {
+      user.shareToken = null;
+    } else if (!zerrenda.length && ekintza === 'pasahitza') {
       if (!await user.pasahitzaZuzena(String(oraingoa ?? ''))) zerrenda.push('Oraingo pasahitza okerra da');
       else user.password = await User.hashPasahitza(berria);
     } else if (!zerrenda.length) {
       if (await User.exists({ email, _id: { $ne: user._id } })) zerrenda.push('Posta hori erabilita dago');
       else user.set({ name, lastName, email });
     }
-    if (zerrenda.length) return orria(res, 'profila', { erroreak: zerrenda, balioak: req.user }, 400);
+    if (zerrenda.length) {
+      const shareUrl = user.shareToken ? `${req.protocol}://${req.get('host')}/bilduma/${user.shareToken}` : null;
+      return orria(res, 'profila', { erroreak: zerrenda, balioak: req.user, shareUrl }, 400);
+    }
     await user.save();
     res.redirect('/profila?ondo=1');
   });

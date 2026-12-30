@@ -155,6 +155,52 @@ export async function ezabatuItema(req, res) {
     `Elementua ezabatuta (${deletedCount} bildumatik kenduta)`);
 }
 
+// GET /api/items/:id/iruzkinak — 6. milestonea: komunitatearen balorazioak eta iruzkinak.
+// Erabiltzaileen izena soilik erakusten da (ez posta elektronikoa ez _id-a, pribatutasunagatik).
+export async function lortuItemIruzkinak(req, res) {
+  const itema = await bilatuEdo404(req.params.id);
+
+  const [laburpena, zerrenda] = await Promise.all([
+    UserItem.aggregate([
+      { $match: { item: itema._id } },
+      {
+        $group: {
+          _id: null,
+          gordetzeak: { $sum: 1 },
+          baloratuak: { $sum: { $cond: [{ $ne: ['$rating', null] }, 1, 0] } },
+          batezbestekoa: { $avg: '$rating' }
+        }
+      }
+    ]),
+    UserItem.find({ item: itema._id })
+      .sort({ dateSaved: -1 })
+      .limit(20)
+      .populate('user', 'name')
+      .lean()
+  ]);
+
+  const estat = laburpena[0] ?? { gordetzeak: 0, baloratuak: 0, batezbestekoa: null };
+  const batezbestekoa = estat.batezbestekoa !== null && estat.batezbestekoa !== undefined
+    ? Math.round(estat.batezbestekoa * 10) / 10
+    : null;
+
+  const iruzkinak = zerrenda.map((u) => ({
+    erabiltzailea: u.user?.name ?? 'Erabiltzailea',
+    rating: u.rating ?? null,
+    comment: u.comment ?? '',
+    dateSaved: u.dateSaved
+  }));
+
+  return arrakasta(res, {
+    itemId: itema._id,
+    apiId: itema.apiId,
+    gordetzeak: estat.gordetzeak,
+    baloratuak: estat.baloratuak,
+    batezbestekoa,
+    iruzkinak
+  }, 'Komunitatearen balorazioak lortuta');
+}
+
 // Abiaraztean: existitzen ez den elementu bati lotutako UserItem-ak ezabatzen ditu
 // (kaskadako ezabaketa bat erdizka geratu bada).
 export async function garbituUmezurtzak() {

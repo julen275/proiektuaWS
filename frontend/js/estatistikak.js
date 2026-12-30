@@ -53,3 +53,42 @@ async function erakutsiEstatistikak() {
 
   generoakDiv.innerHTML = generoHtml || '<p>Ez dago genero daturik.</p>';
 }
+
+// 6. milestonea: plataformaren estatistika orokorrak eta komunitatearen rankingak (Hasiera atala)
+async function erakutsiHasieraEstatistikak() {
+  const katalogoaEl = document.getElementById('orokorra-katalogoa');
+  if (!katalogoaEl) return;
+
+  try {
+    const datuak = await lortuEstatistikakOrokorrakApi();
+    katalogoaEl.textContent = datuak.orokorra.katalogokoItemak;
+    document.getElementById('orokorra-erabiltzaileak').textContent = datuak.orokorra.erabiltzaileak;
+    document.getElementById('orokorra-gordetzeak').textContent = datuak.orokorra.gordetzeakGuztira;
+    document.getElementById('orokorra-batezbestekoa').textContent =
+      datuak.orokorra.balorazioBatezbestekoa !== null ? `${datuak.orokorra.balorazioBatezbestekoa} / 5 ★` : '-';
+
+    const ezagunenakEl = document.getElementById('ranking-ezagunenak');
+    ezagunenakEl.innerHTML = datuak.ezagunenak.length
+      ? datuak.ezagunenak.map(f => {
+          const bb = f.batezbestekoa !== null ? ` · ${f.batezbestekoa}★` : '';
+          return `<li><strong>${Item.ihes(f.izena)}</strong> <span>(${f.gordetzeak} bilduma${bb})</span></li>`;
+        }).join('')
+      : '<li>Oraindik ez dago gordetako filmik.</li>';
+
+    const onenakEl = document.getElementById('ranking-onenak');
+    onenakEl.innerHTML = datuak.onenak.length
+      ? datuak.onenak.map(f =>
+          `<li><strong>${Item.ihes(f.izena)}</strong> <span>(${f.batezbestekoa} / 5 ★ · ${f.balorazioak} boto)</span></li>`
+        ).join('')
+      : '<li>Oraindik ez dago baloraziorik.</li>';
+
+    const generoakEl = document.getElementById('hasiera-generoak');
+    generoakEl.innerHTML = datuak.generoak.length
+      ? datuak.generoak.map(g =>
+          `<span class="etiketa">${Item.ihes(Item.itzuliGeneroa(g.generoa))}: <strong>${g.kopurua}</strong></span>`
+        ).join(' ')
+      : '<p>Ez dago genero daturik.</p>';
+  } catch (err) {
+    console.error(err);
+  }
+}

@@ -109,5 +109,8 @@ function hautatuBildumaItema(event) {
   const xehetasuna = document.getElementById('xehetasun-bilduma');
   if (xehetasuna) {
     xehetasuna.innerHTML = item.toXehetasunHTML();
+    if (typeof kargatuKomunitateIruzkinak === 'function') {
+      kargatuKomunitateIruzkinak(xehetasuna, item.id);
+    }
   }
 }

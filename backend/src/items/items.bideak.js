@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import {
-  bilatuItemak, lortuItema, sortuItema, ordezkatuItema, eguneratuItema, ezabatuItema
+  bilatuItemak, lortuItema, lortuItemIruzkinak, sortuItema, ordezkatuItema, eguneratuItema, ezabatuItema
 } from './items.kontrolatzailea.js';
 import {
   bilatuArauak, idArauak, sortuArauak, ordezkatuArauak, eguneratuArauak
@@ -13,6 +13,7 @@ const router = Router();
 
 // Irakurketa: saioa duen edozein erabiltzailek (apiSaioa app.js-n)
 router.get('/', bilatuArauak, bilatuItemak);
+router.get('/:id/iruzkinak', idArauak, lortuItemIruzkinak);
 router.get('/:id', idArauak, lortuItema);
 
 // Idazketa (5. milestonea): administratzaileak soilik. adminBaimena fitxategia jaso AURRETIK

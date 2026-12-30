@@ -125,6 +125,93 @@ main {
   margin-top: 0;
 }
 
+/* 6. milestonea: komunitatearen estatistikak eta iruzkinak */
+.estatistika-txartelak {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.estatistika-kutxa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.estatistika-zenbakia {
+  font-size: 1.75rem;
+  font-weight: bold;
+  color: #00a870;
+}
+
+.hasiera-sareta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.ranking-zerrenda {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.etiketa-multzoa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.etiketa {
+  display: inline-block;
+  border: 1px solid var(--ertzak);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.85rem;
+}
+
+.komunitate-iruzkinak {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ertzak);
+}
+
+.komunitate-iruzkinak h5 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.iruzkin-zerrenda {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.iruzkin-txartela {
+  border: 1px solid var(--ertzak);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.iruzkin-goiburua {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.iruzkin-testua {
+  margin: 4px 0 0;
+}
 
 @media (max-width: 800px) {
   #biltegi-nagusia {
@@ -140,7 +227,8 @@ main {
   }
 
   .bilatzaile-edukia,
-  .bilduma-edukiak {
+  .bilduma-edukiak,
+  .hasiera-sareta {
     grid-template-columns: 1fr;
   }
 }
