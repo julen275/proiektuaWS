@@ -1,0 +1,28 @@
+<%- include('goia', { izenburua: 'Katalogoaren kudeaketa' }) %>
+<p><a href="/">Aplikaziora itzuli</a> · <a href="/admin/users">Erabiltzaileak</a> · <strong>Katalogoa</strong></p>
+<p id="mezua" role="status"></p>
+<form id="bilaketa" class="panel">
+  <input name="q" placeholder="Izena edo generoa" maxlength="100">
+  <select name="eremua"><option value="izena">Izena</option><option value="generoa">Generoa</option><option value="id">apiId</option></select>
+  <button>Bilatu</button>
+</form>
+<p id="kopurua"></p>
+<ul id="zerrenda" class="katalogo-zerrenda"></ul>
+<form id="editorea" class="panel" enctype="multipart/form-data">
+  <h3 id="editore-izenburua">Elementu berria</h3>
+  <input type="hidden" name="id">
+  <p><label>Izena <input name="izena" maxlength="200" required></label></p>
+  <p><label>Generoak (komaz bereizita) <input name="generoak" placeholder="Drama, Comedia"></label></p>
+  <p><label>Data <input type="date" name="data"></label></p>
+  <p><label>Puntuazioa (0-10) <input type="number" name="puntuazioa" min="0" max="10" step="0.1"></label></p>
+  <p><label>Sinopsia<br><textarea name="sinopsia" rows="4" cols="50" maxlength="2000"></textarea></label></p>
+  <p>
+    <img id="aurrebista" alt="" width="90" hidden><br>
+    <label>Irudia (JPG, PNG edo WEBP, gehienez 2 MB)
+      <input type="file" name="irudia" accept="image/jpeg,image/png,image/webp"></label>
+  </p>
+  <p id="kendu-lerroa" hidden><label><input type="checkbox" name="irudiaKendu" value="true"> Irudia kendu</label></p>
+  <button>Gorde</button> <button type="reset">Garbitu</button>
+</form>
+<script src="/js/adminItems.js"></script>
+<%- include('behea') %>

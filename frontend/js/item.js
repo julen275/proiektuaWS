@@ -1,5 +1,5 @@
 class Item {
-  static IRUDI_LEHENETSIA = 'img/placeholder.png';
+  static IRUDI_LEHENETSIA = 'img/placeholder.svg';
 
   // Datuak: gure APIak itzultzen duen elementu normalizatua (MongoDBko Item eredua):
   //  { _id, apiId, izena, irudia: '/images/tmdb-603.jpg', generoak: [...], data, puntuazioa, sinopsia }
@@ -117,13 +117,14 @@ class Item {
     ` : '';
 
     return `
-      <div class="item-xehetasunak" data-id="${this.id}">
+      <div class="item-xehetasunak" data-id="${Item.ihes(this.id)}">
         <img src="${Item.ihes(this.irudia)}" alt="${Item.ihes(this.izena)}">
         <h4>${Item.ihes(this.izena)}</h4>
-        <p><strong>ID:</strong> ${this.id}</p>
+        <p><strong>ID:</strong> ${Item.ihes(this.id)}</p>
         <p><strong>Estreinaldia:</strong> ${Item.ihes(this.data)}</p>
         <p><strong>Puntuazioa (TMDB):</strong> ${puntuazioaTestua}</p>
         <p><strong>Generoak:</strong> ${generoak}</p>
+        ${this.sinopsia ? `<p><strong>Sinopsia:</strong> ${Item.ihes(this.sinopsia)}</p>` : ''}
         ${erabiltzailearenDatuak}
         ${form}
       </div>
@@ -162,14 +163,14 @@ class Item {
   toKudeatuHTML() {
     return `
       <div class="item-kudeatu" data-id="${this.id}">
-        <img src="${this.irudia}" alt="${this.izena}" width="70">
-        <h3>${this.izena}</h3>
+        <img src="${Item.ihes(this.irudia)}" alt="${Item.ihes(this.izena)}" width="70">
+        <h3>${Item.ihes(this.izena)}</h3>
         
         <label>Balorazioa:</label>
         <input type="number" class="input-balorazioa" min="1" max="5" value="${this.balorazioa || 1}">
         
         <label>Iruzkina:</label>
-        <textarea class="input-iruzkina">${this.iruzkina || ''}</textarea>
+        <textarea class="input-iruzkina">${Item.ihes(this.iruzkina)}</textarea>
         
         <button class="btn-gorde" data-id="${this.id}">Gorde</button>
         <button class="btn-ezabatu" data-id="${this.id}">Ezabatu</button>

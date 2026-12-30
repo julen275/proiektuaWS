@@ -42,6 +42,7 @@ app.use('/api', bideaEzAurkitua);
 
 app.use('/admin', orriSaioa, adminBaimena);
 app.get(['/admin', '/admin/users'], (req, res) => res.render('admin'));
+app.get('/admin/items', (req, res) => res.render('adminItems'));
 app.get(['/', '/index.html'], orriSaioa);
 app.use(express.static(config.bideak.frontend));
 

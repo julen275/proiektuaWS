@@ -10,3 +10,4 @@ database
 *.md
 *.zip
 backend/Dockerfile
+backend/public/images/admin-*

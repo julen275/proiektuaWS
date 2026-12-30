@@ -15,11 +15,11 @@ function hasieratuBilduma() {
 }
 
 // Atala erakusten den bakoitzean deitzen da (bilatzailean gordetako elementu berriak ager daitezen)
-function erakutsiBilduma() {
+async function erakutsiBilduma() {
   const lista = document.getElementById('lista-bilduma');
   if (!lista) return;
 
-  bildumaItems = bildumaStorage.itemBezalaLortu();
+  bildumaItems = await bildumaStorage.itemBezalaLortu();
 
   if (!bildumaItems.some(i => i.id === bildumaHautatutakoId)) {
     bildumaHautatutakoId = null;
@@ -98,7 +98,7 @@ function hautatuBildumaItema(event) {
   const txartela = event.target.closest('.item-card');
   if (!txartela) return;
 
-  const item = bildumaItems.find(i => i.id === Number(txartela.dataset.id));
+  const item = bildumaItems.find(i => String(i.id) === txartela.dataset.id);
   if (!item) return;
 
   bildumaHautatutakoId = item.id;

@@ -1,2 +1,4 @@
 node_modules/
 .env
+# 5. milestonea: administratzaileak igotako irudiak (Dockerren 'images' bolumenean gordetzen dira)
+backend/public/images/admin-*

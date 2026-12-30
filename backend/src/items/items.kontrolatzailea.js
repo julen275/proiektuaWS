@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import { matchedData } from 'express-validator';
 import Item from './Item.js';
+import UserItem from '../bilduma/UserItem.js';
+import { ezabatuIrudia } from './irudiak.js';
 import ApiErrorea from '../utils/ApiErrorea.js';
 import { arrakasta } from '../utils/erantzuna.js';
 
@@ -75,4 +77,88 @@ export async function lortuItema(req, res) {
   }
 
   return arrakasta(res, itema, 'Elementua aurkituta');
+}
+
+// --- 5. milestonea: katalogoaren kudeaketa (administratzaileak soilik) ---
+
+// Eremu editagarrien balio lehenetsiak (Item ereduarenak). PUT-ek bidali ez diren eremuak hauekin ordezkatzen ditu.
+const LEHENETSIAK = Object.freeze({ generoak: [], data: '-', puntuazioa: null, sinopsia: '' });
+
+// GET /:id-ren irizpide bera: _id-a edo apiId-a
+async function bilatuEdo404(id) {
+  const itema = /^[a-f\d]{24}$/i.test(id) && mongoose.isValidObjectId(id)
+    ? await Item.findById(id)
+    : await Item.findOne({ apiId: id });
+  if (!itema) throw ApiErrorea.ezAurkitua(`Ez da ${id} id-a duen elementurik aurkitu`);
+  return itema;
+}
+
+// POST /api/items (multipart/form-data edo JSON)
+// apiId: "admin-<ObjectId>". Aurrizkiak TMDBko IDekin (zenbakiak) talka ezinezkoa egiten du,
+// eta ObjectId-a bakarra da (dokumentuaren _id bera). Indize bakarrak bermatzen du azkenean.
+export async function sortuItema(req, res) {
+  const { irudiaKendu, ...datuak } = matchedData(req, { locations: ['body'] });
+  const _id = new mongoose.Types.ObjectId();
+  const itema = await Item.create({
+    ...LEHENETSIAK,
+    ...datuak,
+    _id,
+    apiId: `admin-${_id}`,
+    irudia: req.file?.url ?? null
+  });
+  return arrakasta(res, itema, 'Elementua sortuta', 201);
+}
+
+// PUT eta PATCH-en logika komuna.
+//  - PUT (osoa): elementuaren datu guztiak ordezkatzen ditu; bidali ez diren eremuak balio lehenetsira.
+//  - PATCH: bidalitako eremuak soilik aldatzen ditu.
+// Bietan, irudia aparteko fitxategia da: fitxategi berria badator ordezkatu egiten da,
+// irudiaKendu=true bada kendu, eta bestela bere horretan geratzen da.
+async function eguneratu(req, res, osoa) {
+  const itema = await bilatuEdo404(req.params.id);
+  const { irudiaKendu, ...datuak } = matchedData(req, { locations: ['body'] });
+  const aurrekoIrudia = itema.irudia;
+
+  itema.set(osoa ? { ...LEHENETSIAK, ...datuak } : datuak);
+  if (req.file) itema.irudia = req.file.url;
+  else if (irudiaKendu) itema.irudia = null;
+
+  await itema.save();
+
+  // Aurreko irudia datu-basea eguneratu ONDOREN ezabatzen da: save()-ek huts egiten badu,
+  // elementuak bere irudi zaharra mantentzen du (eta igotako berria garbituIgoera-k ezabatzen du).
+  if (aurrekoIrudia && aurrekoIrudia !== itema.irudia) await ezabatuIrudia(aurrekoIrudia);
+
+  return arrakasta(res, itema, osoa ? 'Elementua ordezkatuta' : 'Elementua eguneratuta');
+}
+
+// PUT /api/items/:id
+export const ordezkatuItema = (req, res) => eguneratu(req, res, true);
+// PATCH /api/items/:id
+export const eguneratuItema = (req, res) => eguneratu(req, res, false);
+
+// DELETE /api/items/:id — kaskadako ezabaketa:
+//  1. Elementua katalogotik (ondoren ezin da bildumetara gehitu).
+//  2. Elementu hori duten UserItem guztiak (erabiltzaile guztien bildumetatik).
+//  3. Irudia diskotik.
+// MongoDB-ren Docker edukiontzia standalone da (transakziorik gabe), beraz ordena honek
+// bermatzen du erdizka huts eginez gero ez dela daturik galtzen: 2. urratsak huts egiten badu,
+// UserItem umezurtzak geratzen dira, bildumek ezkutatzen dituzte (item === null) eta
+// garbituUmezurtzak()-ek ezabatzen ditu zerbitzaria abiaraztean. 3.ak huts egiten badu,
+// fitxategi soil bat geratzen da (log-ean jasota).
+export async function ezabatuItema(req, res) {
+  const itema = await bilatuEdo404(req.params.id);
+  await itema.deleteOne();
+  const { deletedCount } = await UserItem.deleteMany({ item: itema._id });
+  const irudiaEzabatuta = await ezabatuIrudia(itema.irudia);
+  return arrakasta(res, { _id: itema._id, apiId: itema.apiId, bildumetatikKenduak: deletedCount, irudiaEzabatuta },
+    `Elementua ezabatuta (${deletedCount} bildumatik kenduta)`);
+}
+
+// Abiaraztean: existitzen ez den elementu bati lotutako UserItem-ak ezabatzen ditu
+// (kaskadako ezabaketa bat erdizka geratu bada).
+export async function garbituUmezurtzak() {
+  const idak = await Item.distinct('_id');
+  const { deletedCount } = await UserItem.deleteMany({ item: { $nin: idak } });
+  if (deletedCount > 0) console.log(`${deletedCount} UserItem umezurtz ezabatuta.`);
 }

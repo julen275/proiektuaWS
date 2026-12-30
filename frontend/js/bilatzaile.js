@@ -2,7 +2,7 @@ const MAX_EMAITZAK = 30;
 
 const BILAKETA_MOTAK = {
   izena: { placeholder: 'Filma/Telesailaren izena (adib. Matrix)', inputmode: 'text' },
-  id: { placeholder: 'Filmaren ID zenbakia', inputmode: 'numeric' },
+  id: { placeholder: 'Filmaren IDa (adib. 603 edo admin-...)', inputmode: 'text' },
   mota: { placeholder: 'Generoa (adib. Komedia, Drama)', inputmode: 'text', zerrenda: 'motak-zerrenda' }
 };
 
@@ -62,8 +62,8 @@ async function bilatuEtaErakutsi() {
     egoera.textContent = 'Idatzi bilaketa-termino bat.';
     return;
   }
-  if (mota === 'id' && !/^\d+$/.test(terminoa)) {
-    egoera.textContent = 'ID-a zenbaki oso positiboa izan behar da.';
+  if (mota === 'id' && !/^[\w-]+$/.test(terminoa)) {
+    egoera.textContent = 'ID-ak letrak, zenbakiak, _ edo - soilik izan ditzake.';
     return;
   }
 
@@ -114,8 +114,8 @@ async function hautatuEmaitza(event) {
   const txartela = event.target.closest('.item-card');
   if (!txartela) return;
 
-  const id = Number(txartela.dataset.id);
-  const indizea = emaitzaItemak.findIndex(i => i.id === id);
+  const id = txartela.dataset.id;
+  const indizea = emaitzaItemak.findIndex(i => String(i.id) === id);
   if (indizea < 0) return;
 
   document.querySelectorAll('#emaitzak-bilaketa .item-card.hautatua')
@@ -145,7 +145,7 @@ async function hautatuEmaitza(event) {
   }
 }
 
-function gehituBildumara(event) {
+async function gehituBildumara(event) {
   event.preventDefault();
   if (!hautatutakoItem || !event.target.matches('.form-gehitu')) return;
 
@@ -155,10 +155,10 @@ function gehituBildumara(event) {
   hautatutakoItem.gordetakoData = new Date().toISOString();
 
   try {
-    bildumaStorage.gorde(hautatutakoItem);
+    await bildumaStorage.gorde(hautatutakoItem);
     event.target.querySelector('.mezua').textContent = 'Bildumara gehitu da!';
   } catch (error) {
     console.error(error);
-    event.target.querySelector('.mezua').textContent = 'Ezin izan da bildumara gorde.';
+    event.target.querySelector('.mezua').textContent = error.egoera === 409 ? 'Bilduman dago jada.' : 'Ezin izan da bildumara gorde.';
   }
 }
