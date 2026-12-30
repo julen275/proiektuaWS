@@ -1,0 +1,8 @@
+<%- include('goia', { izenburua: 'Erregistroa' }) %>
+<form method="post" action="/register" class="panel">
+  <%- include('datuak') %>
+  <p><label>Pasahitza <input type="password" name="password" minlength="8" maxlength="72" required></label></p>
+  <button>Erregistratu</button>
+</form>
+<p><a href="/login">Badut kontua</a></p>
+<%- include('behea') %>

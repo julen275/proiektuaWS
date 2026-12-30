@@ -2,21 +2,33 @@
 // Ez dago TMDB-ren gakorik nabigatzailean: katalogoa MongoDBn dago.
 const API_URL = '/api';
 
-// GET eskaera gure APIra. 404 bada null itzultzen du; beste errore batean salbuespena.
-async function eskatuApi(bidea, parametroak) {
-  const url = parametroak ? `${API_URL}/${bidea}?${parametroak}` : `${API_URL}/${bidea}`;
-  const erantzuna = await fetch(url);
-
-  if (erantzuna.status === 404) {
-    return null;
+// Eskaera guztien puntu bakarra. 401 bada, login orrira.
+async function apiDeia(bidea, { method = 'GET', body } = {}) {
+  const erantzuna = await fetch(`${API_URL}/${bidea}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (erantzuna.status === 401) {
+    location.href = '/login';
   }
-
   const gorputza = await erantzuna.json().catch(() => null);
   if (!erantzuna.ok || !gorputza?.success) {
-    const mezua = gorputza?.error?.message ?? `HTTP errorea! egoera: ${erantzuna.status}`;
-    throw new Error(mezua);
+    const errorea = new Error(gorputza?.error?.message ?? `HTTP errorea! egoera: ${erantzuna.status}`);
+    errorea.egoera = erantzuna.status;
+    throw errorea;
   }
   return gorputza.data;
+}
+
+// GET eskaera: 404 bada null itzultzen du
+async function eskatuApi(bidea, parametroak) {
+  try {
+    return await apiDeia(parametroak ? `${bidea}?${parametroak}` : bidea);
+  } catch (errorea) {
+    if (errorea.egoera === 404) return null;
+    throw errorea;
+  }
 }
 
 // Bilaketa gure katalogoan: izenaren, IDaren edo generoaren (motaren) arabera

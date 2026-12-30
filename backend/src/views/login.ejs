@@ -1,0 +1,8 @@
+<%- include('goia', { izenburua: 'Saioa hasi' }) %>
+<form method="post" action="/login" class="panel">
+  <p><label>Posta <input type="email" name="email" value="<%= balioak.email || '' %>" required></label></p>
+  <p><label>Pasahitza <input type="password" name="password" required></label></p>
+  <button>Sartu</button>
+</form>
+<p><a href="/register">Erregistratu</a></p>
+<%- include('behea') %>

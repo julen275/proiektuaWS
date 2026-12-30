@@ -83,21 +83,22 @@ function hasieratuKudeatuBilduma() {
   const hustuBtn = document.getElementById('botoia-hustu');
 
   if (hustuBtn) {
-    hustuBtn.onclick = () => {
+    hustuBtn.onclick = async () => {
       if (confirm('Ziur zaude bilduma hustu nahi duzula?')) {
-        bildumaStorage.hustu();
+        await bildumaStorage.hustu();
         erakutsiKudeatuBilduma();
       }
     };
   }
 
   if (lista) {
-    lista.onclick = (e) => {
+    lista.onclick = async (e) => {
       const id = e.target.dataset.id;
       if (!id) return;
 
       if (e.target.classList.contains('btn-ezabatu')) {
-        bildumaStorage.ezabatu(Number(id));
+        const item = (await bildumaStorage.itemBezalaLortu()).find(i => i.id == id);
+        if (item) await bildumaStorage.ezabatu(item.bildumaId);
         erakutsiKudeatuBilduma();
       }
 
@@ -106,11 +107,11 @@ function hasieratuKudeatuBilduma() {
         const balorazioa = Number(txartela.querySelector('.input-balorazioa').value);
         const iruzkina = txartela.querySelector('.input-iruzkina').value;
 
-        const item = bildumaStorage.itemBezalaLortu().find(i => i.id == id);
+        const item = (await bildumaStorage.itemBezalaLortu()).find(i => i.id == id);
         if (item) {
           item.balorazioa = balorazioa;
           item.iruzkina = iruzkina;
-          bildumaStorage.gorde(item);
+          await bildumaStorage.eguneratu(item);
           alert('Aldaketak gordet dira.');
           erakutsiKudeatuBilduma();
         }
@@ -133,8 +134,8 @@ function hasieratuKudeatuBilduma() {
   }
 }
 
-function esportatuBilduma(){
-  const datuak = JSON.stringify(bildumaStorage.denakLortu(),null,2);
+async function esportatuBilduma(){
+  const datuak = JSON.stringify(await bildumaStorage.denakLortu(),null,2);
   const blob = new Blob([datuak],{type: 'application/json'});
   const url= URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -152,7 +153,13 @@ async function inportatuBilduma(fitxategia) {
       datuak.every(d => d && d.id !== undefined && d.izena);
     if (!baliozkoa) throw new Error('Formatu okerra');
 
-    datuak.forEach(d => bildumaStorage.gorde(Item.fromStorageObject(d)));
+    for (const d of datuak) {
+      const katalogokoa = await eskatuApi(`items/${encodeURIComponent(d.id)}`);
+      if (!katalogokoa) continue;
+      const item = Object.assign(Item.fromStorageObject(d), { _id: katalogokoa._id });
+      // Lehendik bazegoen (409), ez da aldatzen
+      await bildumaStorage.gorde(item).catch(e => { if (e.egoera !== 409) throw e; });
+    }
     mezua.textContent = `${datuak.length} elementu inportatu dira.`;
     erakutsiKudeatuBilduma();
   } catch (error) {
@@ -160,11 +167,11 @@ async function inportatuBilduma(fitxategia) {
   }
 }
 
-function erakutsiKudeatuBilduma() {
+async function erakutsiKudeatuBilduma() {
   const lista = document.getElementById('lista-kudeatu');
   if (!lista) return;
 
-  const items = bildumaStorage.itemBezalaLortu();
+  const items = await bildumaStorage.itemBezalaLortu();
 
   if (items.length === 0) {
     lista.innerHTML = '<p>Oraindik ez duzu item-ik gorde.</p>';
@@ -198,7 +205,7 @@ function hasieratuEzarpenak() {
 
   checkbox.onchange = () => {
     temaAplikatu(checkbox.checked);
-    localStorage.setItem('tema', checkbox.checked ? 'iluna' : 'argia');
+    localStorage.setItem('gaia', checkbox.checked ? 'iluna' : 'argia');
   };
 }
 

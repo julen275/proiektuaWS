@@ -1,0 +1,14 @@
+<%- include('goia', { izenburua: 'Nire profila' }) %>
+<form method="post" action="/profila" class="panel">
+  <input type="hidden" name="ekintza" value="datuak">
+  <%- include('datuak') %>
+  <button>Datuak gorde</button>
+</form>
+<form method="post" action="/profila" class="panel">
+  <input type="hidden" name="ekintza" value="pasahitza">
+  <p><label>Oraingo pasahitza <input type="password" name="oraingoa" required></label></p>
+  <p><label>Pasahitz berria <input type="password" name="berria" minlength="8" maxlength="72" required></label></p>
+  <button>Pasahitza aldatu</button>
+</form>
+<p><a href="/">Aplikaziora itzuli</a></p>
+<%- include('behea') %>

@@ -1,5 +1,5 @@
-function erakutsiEstatistikak() {
-  const bildumaItems = bildumaStorage.itemBezalaLortu();
+async function erakutsiEstatistikak() {
+  const bildumaItems = await bildumaStorage.itemBezalaLortu();
   const kopuruaSpan = document.getElementById('estatistika-kopurua');
   const batezbestekoaSpan = document.getElementById('estatistika-batezbestekoa');
   const onenaSpan = document.getElementById('estatistika-onena');

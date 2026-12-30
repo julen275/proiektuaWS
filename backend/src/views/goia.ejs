@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="eu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= izenburua %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script>if ((localStorage.getItem('gaia') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'iluna' : '')) === 'iluna') document.documentElement.dataset.theme = 'dark';</script>
+</head>
+<body>
+<main>
+  <h1><%= izenburua %></h1>
+  <% if (typeof erroreak !== 'undefined') { erroreak.forEach(e => { %><p role="alert"><%= e %></p><% }) } %>
+  <% if (typeof mezua !== 'undefined' && mezua) { %><p role="status"><%= mezua %></p><% } %>

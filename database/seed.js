@@ -3,6 +3,8 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
+import User from '../backend/src/users/User.js';
+import UserItem from '../backend/src/bilduma/UserItem.js';
 import Item from '../backend/src/items/Item.js';
 
 const fitxategiBidea = fileURLToPath(import.meta.url);
@@ -79,6 +81,21 @@ async function abiaraziSeed() {
 
     await Item.syncIndexes();
     const emaitza = await Item.bulkWrite(eragiketak, { ordered: false });
+    // Adibideko erabiltzaileak eta bildumak (berriz exekutatuta ez du bikoizten)
+    await Promise.all([User.syncIndexes(), UserItem.syncIndexes()]);
+    const itemak = await Item.find().limit(5);
+    const password = await User.hashPasahitza('Pasahitza123');
+    for (const [i, name] of ['Ane', 'Jon'].entries()) {
+      const email = `${name.toLowerCase()}@adibidea.eus`;
+      const user = await User.findOneAndUpdate({ email },
+        { $setOnInsert: { name, lastName: 'Adibidea', email, password, role: 'user' } },
+        { upsert: true, returnDocument: 'after' });
+      for (const item of itemak.slice(i, i + 3)) {
+        await UserItem.updateOne({ user: user._id, item: item._id },
+          { $setOnInsert: { rating: 4, comment: 'Adibidea', dateSaved: new Date() } }, { upsert: true });
+      }
+    }
+
     const guztiraDatubasean = await Item.countDocuments();
 
     console.log('Seed prozesua ondo amaitu da!');

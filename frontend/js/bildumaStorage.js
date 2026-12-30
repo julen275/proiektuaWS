@@ -1,57 +1,34 @@
-const BILDUMA_GAKOA = 'bilduma';
-
+// Bilduma MongoDBn dago: metodo bakoitza APIko bide bati dagokio
 class bildumaStorage {
-  // localStorage-ko objektu-arrunten array-a (edo [] ezer ez badago)
-  static denakLortu() {
-    try {
-      const gordeta = localStorage.getItem(BILDUMA_GAKOA);
-      const array = gordeta ? JSON.parse(gordeta) : [];
-      return Array.isArray(array) ? array : [];
-    } catch (error) {
-      console.error('Ezin izan da bilduma irakurri:', error);
-      return [];
-    }
+  static async itemBezalaLortu() {
+    const zerrenda = await apiDeia('bilduma');
+    return zerrenda.map(u => Object.assign(new Item(u.item), {
+      bildumaId: u._id,
+      balorazioa: u.rating ?? null,
+      iruzkina: u.comment ?? '',
+      gordetakoData: u.dateSaved
+    }));
   }
 
-  // ID bereko elementua badago, ordezkatu egiten da (ez da bikoizten)
+  static async denakLortu() {
+    return (await bildumaStorage.itemBezalaLortu()).map(i => i.toStorageObject());
+  }
+
   static gorde(item) {
-    const array = bildumaStorage.denakLortu();
-    const objektua = item.toStorageObject();
-    const indizea = array.findIndex(e => e.id === objektua.id);
-
-    if (indizea >= 0) {
-      array[indizea] = objektua;
-    } else {
-      array.push(objektua);
-    }
-
-    localStorage.setItem(BILDUMA_GAKOA, JSON.stringify(array));
+    return apiDeia('bilduma', { method: 'POST', body: {
+      itemId: item._id, rating: item.balorazioa ?? undefined, comment: item.iruzkina } });
   }
 
-  // Item instantziak itzultzen ditu
-  static itemBezalaLortu() {
-    return bildumaStorage.denakLortu().map(obj => Item.fromStorageObject(obj));
+  static eguneratu(item) {
+    return apiDeia(`bilduma/${item.bildumaId}`, { method: 'PATCH', body: {
+      rating: item.balorazioa, comment: item.iruzkina } });
   }
 
-  static ezabatu(id) {
-    const array = bildumaStorage.denakLortu().filter(e => e.id !== id);
-    localStorage.setItem(BILDUMA_GAKOA, JSON.stringify(array));
+  static ezabatu(bildumaId) {
+    return apiDeia(`bilduma/${bildumaId}`, { method: 'DELETE' });
   }
 
   static hustu() {
-    localStorage.removeItem(BILDUMA_GAKOA);
+    return apiDeia('bilduma', { method: 'DELETE' });
   }
-
-// 3. URRATSA: Elementu bat aldatu eta localStorage-n gordetzeko metodo berria
-static eguneratu(item) {
-  const array = bildumaStorage.denakLortu();
-  const objektua = item.toStorageObject();
-  const indizea = array.findIndex(e => e.id === objektua.id);
-
-  if (indizea >= 0) {
-    array[indizea] = objektua;
-    localStorage.setItem(BILDUMA_GAKOA, JSON.stringify(array));
-  }
-}
-
 }

@@ -125,6 +125,7 @@ main {
   margin-top: 0;
 }
 
+
 @media (max-width: 800px) {
   #biltegi-nagusia {
     flex-direction: column;
